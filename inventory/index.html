@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Сверка товаров</title>
+<style>
+*{box-sizing:border-box}body{max-width:32rem;margin:0 auto;padding:24px 16px;font:17px/1.45 system-ui,sans-serif;background:#f6f7f5;color:#18251d}h1{font-size:28px}label,button,input{display:block;width:100%}input,button{padding:14px;font:inherit;border-radius:12px;margin:6px 0 16px}input{border:1px solid #718678}button{border:0;background:#185e40;color:white;font-weight:650}button:disabled{opacity:.55}#reader{overflow:hidden;border-radius:12px}output{display:block;overflow-wrap:anywhere;font-weight:650}small{display:block;margin:8px 0}
+</style>
+<h1>Сверка товаров</h1>
+<label for="employee">ID сотрудника</label><input id="employee" maxlength="80" autocomplete="off" spellcheck="false">
+<button id="camera">Включить камеру</button><div id="reader"></div>
+<button id="repeat" hidden style="display:none">Сканировать такой же ещё раз</button>
+<output id="result" aria-live="polite"></output><small id="delivery" role="status"></small>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="config.js"></script><script src="scanner.js"></script></html>
