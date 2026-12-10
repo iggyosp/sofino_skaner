@@ -2,6 +2,18 @@
 const byId = id => document.getElementById(id);
 const employee = byId('employee'), camera = byId('camera'), repeat = byId('repeat');
 const result = byId('result'), delivery = byId('delivery');
+const entry = byId('employee-entry'), changeEmployee = byId('change-employee');
+const feedback = byId('scan-feedback');
+let employeeId = (localStorage.getItem('inventory.employee') || '').trim();
+entry.hidden = Boolean(employeeId);
+changeEmployee.hidden = !employeeId;
+changeEmployee.onclick = () => {
+  employee.value = employeeId;
+  entry.hidden = false;
+  changeEmployee.hidden = true;
+  employee.focus();
+  employee.select();
+};
 const prefix = 'inventory.pending.';
 let running = false, sending = false, last = '', missingSince = null;
 const pending = () => Object.keys(localStorage).filter(key => key.startsWith(prefix)).sort();
@@ -19,7 +31,7 @@ function scanId() {
 function accept(barcode) {
   missingSince = null;
   if (!barcode || barcode === last) return;
-  const scan = {id: scanId(), time: new Date().toISOString(), employee: employee.value.trim(), barcode};
+  const scan = {id: scanId(), time: new Date().toISOString(), employee: employeeId, barcode};
   try {
     localStorage.setItem(prefix + scan.time + '.' + scan.id, JSON.stringify(scan));
   } catch {
@@ -27,6 +39,9 @@ function accept(barcode) {
     return;
   }
   last = barcode;
+  feedback.classList.remove('accepted');
+  void feedback.offsetWidth; // Restart the pulse even for two quick consecutive scans.
+  feedback.classList.add('accepted');
   result.textContent = 'Считан ' + barcode;
   if (navigator.vibrate) navigator.vibrate(60);
   repeatButton(true);
@@ -113,14 +128,23 @@ const cameraOptions = {
     return {width:side, height:side};
   }
 };
-camera.onclick = async () => {
-  if (!employee.value.trim()) { employee.focus(); result.textContent = 'Введите ID сотрудника'; return; }
+byId('camera-form').onsubmit = async event => {
+  event.preventDefault();
+  if (camera.disabled) return;
+  if (!entry.hidden) {
+    const id = employee.value.trim();
+    if (!id) { employee.focus(); result.textContent = 'Введите ID сотрудника'; return; }
+    try { localStorage.setItem('inventory.employee', id); }
+    catch { result.textContent = 'Не удалось сохранить ID в памяти телефона.'; return; }
+    employeeId = id;
+    entry.hidden = true;
+  }
+  changeEmployee.hidden = true;
   camera.disabled = true;
   try {
     if (running) {
       await scanner.stop(); clearTimeout(previewTimer); stopDetail(); running = false; repeatButton(false);
     } else {
-      localStorage.setItem('inventory.employee', employee.value.trim());
       if (!scanner) scanner = new Html5Qrcode('reader', {useBarCodeDetectorIfSupported:false, verbose:false});
       last = ''; missingSince = null;
       primaryReadAt = -Infinity;
@@ -148,11 +172,10 @@ camera.onclick = async () => {
     else result.textContent = 'Не удалось включить или остановить камеру. ' + (error.message || reason);
   }
   finally {
-    employee.disabled = running; camera.disabled = false;
+    changeEmployee.hidden = running; camera.disabled = false;
     camera.textContent = running ? 'Выключить камеру' : 'Включить камеру';
   }
 };
-employee.value = localStorage.getItem('inventory.employee') || '';
 if (!window.INVENTORY_ENDPOINT) { camera.disabled = true; delivery.textContent = 'Ещё не подключена запись в таблицу'; }
 window.addEventListener('online', sync);
 setInterval(sync, 15000);
