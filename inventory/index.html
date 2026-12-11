@@ -9,15 +9,36 @@
 #scan-feedback{position:absolute;inset:0;z-index:2;pointer-events:none;border:6px solid #35e67a;border-radius:inherit;box-shadow:inset 0 0 0 2px #145a32;opacity:0}
 #scan-feedback.accepted{animation:scan-saved 650ms ease-out}
 @keyframes scan-saved{0%,55%{opacity:1}100%{opacity:0}}
+#pickup{position:fixed;inset:0;z-index:10;display:grid;align-items:center;padding:20px;background:#741c16ed;overflow:auto}
+#pickup article{background:#fffaf6;color:#421914;text-align:center;border-radius:20px;padding:24px 18px;width:100%;max-width:28rem;margin:auto;overflow-wrap:anywhere}
+#pickup h2{color:#a12718;font-size:28px;line-height:1.15;margin:0 0 24px}
+#pickup strong{display:block;font:700 23px/1.3 system-ui;font-variant-numeric:tabular-nums}
+#pickup-sku{font-size:clamp(22px,6.7vw,32px)!important}
+#pickup p{margin:18px 0}
+#pickup button{margin:20px 0 0;min-height:58px;font-size:20px}
+#base-status:empty{display:none}
 </style>
+<main id="work">
 <h1>Сверка товаров</h1>
 <form id="camera-form">
 <div id="employee-entry" hidden><label for="employee">ID сотрудника</label><input id="employee" maxlength="80" autocomplete="off" spellcheck="false" enterkeyhint="go"></div>
 <button type="button" id="change-employee" hidden>Сменить сотрудника</button>
 <button type="submit" id="camera">Включить камеру</button>
 </form>
+<small id="base-status" role="status"></small>
 <div id="preview"><div id="reader"></div><span id="scan-feedback" aria-hidden="true"></span></div>
 <button id="repeat" hidden style="display:none">Сканировать такой же ещё раз</button>
 <output id="result" aria-live="polite"></output><small id="delivery" role="status"></small>
+</main>
+<section id="pickup" role="alertdialog" aria-modal="true" aria-labelledby="pickup-title" hidden>
+  <article>
+    <h2 id="pickup-title"></h2>
+    <p>Баркод<strong id="pickup-barcode"></strong></p>
+    <p id="sku-block">ШК товара<strong id="pickup-sku"></strong></p>
+    <p id="pickup-note" role="status"></p>
+    <button id="confirm-pickup" type="button" hidden>Товар достал</button>
+    <button id="retry-pickup" type="button" hidden>Повторить запрос</button>
+  </article>
+</section>
 <script src="vendor/html5-qrcode-2.3.8.js"></script>
-<script src="config.js"></script><script src="scanner.js?v=20261210-id-feedback"></script></html>
+<script src="config.js"></script><script src="scanner.js?v=20261211-pickup"></script></html>
