@@ -17,16 +17,29 @@
 #pickup p{margin:18px 0}
 #pickup button{margin:20px 0 0;min-height:58px;font-size:20px}
 #base-status:empty{display:none}
+#modes{display:flex;gap:4px;padding:4px;background:#e1e9e3;border-radius:14px;margin-bottom:16px}
+#modes button{margin:0;padding:11px 6px;cursor:pointer}
+#modes button[aria-pressed=false]{background:transparent;color:#315b48}
+#waiting{background:white;text-align:center;padding:32px 14px;border:1px solid #ccd9cf;border-radius:12px}
+#waiting strong{display:block;font-size:20px}
+#waiting small{color:#496354;margin-bottom:0}
+#result:not(:empty){margin-top:12px}
 </style>
 <main id="work">
 <h1>Сверка товаров</h1>
+<div id="modes" role="group" aria-label="Способ сканирования">
+<button id="mode-camera" type="button" aria-pressed="true">Камера</button>
+<button id="mode-scanner" type="button" aria-pressed="false">Сканер</button>
+</div>
 <form id="camera-form">
 <div id="employee-entry" hidden><label for="employee">ID сотрудника</label><input id="employee" maxlength="80" autocomplete="off" spellcheck="false" enterkeyhint="go"></div>
 <button type="button" id="change-employee" hidden>Сменить сотрудника</button>
 <button type="submit" id="camera">Включить камеру</button>
 </form>
 <small id="base-status" role="status"></small>
-<div id="preview"><div id="reader"></div><span id="scan-feedback" aria-hidden="true"></span></div>
+<div id="preview"><div id="reader"></div>
+<div id="waiting" hidden><strong>Ожидание сканирования</strong><small>USB или Bluetooth · Режим клавиатуры<br>Завершение скана — Enter или Tab</small></div>
+<span id="scan-feedback" aria-hidden="true"></span></div>
 <button id="repeat" hidden style="display:none">Сканировать такой же ещё раз</button>
 <output id="result" aria-live="polite"></output><small id="delivery" role="status"></small>
 </main>
@@ -41,4 +54,4 @@
   </article>
 </section>
 <script src="vendor/html5-qrcode-2.3.8.js"></script>
-<script src="config.js"></script><script src="scanner.js?v=20261211-pickup"></script></html>
+<script src="config.js"></script><script src="scanner.js?v=20261218-input"></script></html>

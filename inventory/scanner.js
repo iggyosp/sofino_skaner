@@ -8,9 +8,13 @@ let employeeId = (localStorage.getItem('inventory.employee') || '').trim();
 entry.hidden = Boolean(employeeId);
 changeEmployee.hidden = !employeeId;
 changeEmployee.onclick = () => {
+  if (task || running) return;
+  resetInput();
+  result.textContent = '';
   employee.value = employeeId;
   entry.hidden = false;
   changeEmployee.hidden = true;
+  renderMode();
   employee.focus();
   employee.select();
 };
@@ -38,6 +42,70 @@ let task = JSON.parse(localStorage.getItem(taskKey) || 'null');
 let catalogData = JSON.parse(localStorage.getItem(cacheKey) || 'null');
 let barcodeKeys = null;
 let loading = false, inFlight = false, audio;
+const modeKey = 'inventory.input';
+const cameraMode = byId('mode-camera'), scannerMode = byId('mode-scanner');
+let handheld = localStorage.getItem(modeKey) === 'scanner';
+let buffer = '', discard = false, inputTimer;
+function resetInput() {
+  clearTimeout(inputTimer);
+  buffer = '';
+  discard = false;
+}
+function ready() {
+  return handheld && entry.hidden && employeeId && barcodeKeys && window.INVENTORY_ENDPOINT && !task;
+}
+function renderMode() {
+  cameraMode.setAttribute('aria-pressed', String(!handheld));
+  scannerMode.setAttribute('aria-pressed', String(handheld));
+  byId('reader').hidden = handheld;
+  byId('waiting').hidden = !ready();
+  camera.hidden = handheld && entry.hidden;
+  camera.textContent = handheld ? 'Начать сканирование' : running ? 'Выключить камеру' : 'Включить камеру';
+  changeEmployee.hidden = running || !entry.hidden;
+  cameraMode.disabled = scannerMode.disabled = !!task || camera.disabled;
+}
+async function selectMode(next) {
+  if (task || camera.disabled || handheld === next) return;
+  if (running) {
+    await toggleCamera();
+    if (running || task) return;
+  }
+  resetInput();
+  handheld = next;
+  last = '';
+  repeatButton(false);
+  result.textContent = '';
+  renderMode();
+  if (handheld) enableAudio();
+  try { localStorage.setItem(modeKey, handheld ? 'scanner' : 'camera'); }
+  catch { result.textContent = 'Не удалось запомнить режим'; }
+}
+cameraMode.onclick = () => selectMode(false);
+scannerMode.onclick = () => selectMode(true);
+window.addEventListener('blur', resetInput);
+// A keyboard scanner ends each trigger with Enter or Tab, even over a focused button.
+window.addEventListener('keydown', event => {
+  if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+  if (!task && (!handheld || !entry.hidden)) return;
+  const key = event.key;
+  if (key === 'Enter' || (key === 'Tab' && (buffer || discard))) {
+    event.preventDefault();
+    const code = buffer;
+    const valid = !discard && ready();
+    resetInput();
+    if (valid && code.trim()) {
+      enableAudio();
+      accept(code, true);
+    }
+    return;
+  }
+  if (key.length !== 1) return;
+  event.preventDefault();
+  if (!ready() || buffer.length >= 512) discard = true;
+  if (!discard) buffer += key;
+  clearTimeout(inputTimer);
+  inputTimer = setTimeout(resetInput, 1000);
+}, true);
 
 function fingerprint(code) {
   let hash = 2166136261;
@@ -76,7 +144,7 @@ async function refreshCatalog() {
     byId('base-status').textContent = barcodeKeys
       ? 'Работаем по сохранённой базе. Обновим её при восстановлении связи.'
       : 'Нет связи с базой. Сканирование начнётся после загрузки.';
-  } finally { loading = false; }
+  } finally { loading = false; renderMode(); }
 }
 function enableAudio() {
   try {
@@ -100,6 +168,7 @@ function alertEmployee() {
   }
 }
 function showTask() {
+  renderMode();
   modal.hidden = !task;
   byId('work').inert = Boolean(task);
   if (!task) return;
@@ -160,10 +229,11 @@ window.addEventListener('storage', event => {
   showTask();
 });
 
-function accept(barcode) {
-  if (!running || task || !barcodeKeys || !barcode || !barcode.trim()) return;
+function accept(barcode, fromScanner = false) {
+  if (fromScanner ? !ready() : handheld || !running) return;
+  if (task || !barcodeKeys || !barcode || !barcode.trim()) return;
   missingSince = null;
-  if (barcode === last) return;
+  if (!fromScanner && barcode === last) return;
   const match = barcodeKeys.has(fingerprint(barcode.trim()));
   const scan = {op:match ? 'reserve' : 'plain', id: scanId(), time: new Date().toISOString(), employee: employeeId, barcode};
   try {
@@ -266,7 +336,7 @@ const cameraOptions = {
     return {width:side, height:side};
   }
 };
-byId('camera-form').onsubmit = async event => {
+byId('camera-form').onsubmit = event => {
   event.preventDefault();
   if (camera.disabled || task) return;
   if (!entry.hidden) {
@@ -277,8 +347,19 @@ byId('camera-form').onsubmit = async event => {
     employeeId = id;
     entry.hidden = true;
   }
+  if (handheld) {
+    enableAudio();
+    renderMode();
+    result.textContent = '';
+    if (!barcodeKeys) refreshCatalog();
+    return;
+  }
+  toggleCamera();
+};
+async function toggleCamera() {
   changeEmployee.hidden = true;
   camera.disabled = true;
+  cameraMode.disabled = scannerMode.disabled = true;
   try {
     if (running) {
       await scanner.stop(); clearTimeout(previewTimer); stopDetail(); running = false; repeatButton(false);
@@ -312,8 +393,8 @@ byId('camera-form').onsubmit = async event => {
     else result.textContent = 'Не удалось включить или остановить камеру. ' + (error.message || reason);
   }
   finally {
-    changeEmployee.hidden = running; camera.disabled = false;
-    camera.textContent = running ? 'Выключить камеру' : 'Включить камеру';
+    camera.disabled = false;
+    renderMode();
   }
 };
 if (!window.INVENTORY_ENDPOINT) { camera.disabled = true; delivery.textContent = 'Ещё не подключена запись в таблицу'; }
@@ -324,7 +405,7 @@ window.addEventListener('online', () => { refreshCatalog(); resolveTask(); sync(
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) { refreshCatalog(); resolveTask(); sync(); }
 });
-setInterval(() => { if (!document.hidden && (running || !barcodeKeys)) refreshCatalog(); }, 60000);
+setInterval(() => { if (!document.hidden && (running || ready() || !barcodeKeys)) refreshCatalog(); }, 60000);
 setInterval(resolveTask, 8000);
 setInterval(sync, 15000);
 sync();
